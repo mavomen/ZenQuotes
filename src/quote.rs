@@ -1,6 +1,8 @@
-use crate::cache::load_history;
+use anyhow::{Context, Result};
 use colored::Colorize;
 use serde::Deserialize;
+
+use crate::cache::load_history;
 
 #[derive(Debug, Deserialize)]
 struct ZenQuote {
@@ -8,32 +10,35 @@ struct ZenQuote {
     a: String,
 }
 
-pub fn fetch_today_quote() -> Option<(String, String)> {
-    fetch_quote("https://zenquotes.io/api/today")
-}
-
-pub fn fetch_random_quote() -> Option<(String, String)> {
-    fetch_quote("https://zenquotes.io/api/random")
-}
-
-fn fetch_quote(url: &str) -> Option<(String, String)> {
+fn fetch_quote(url: &str) -> Result<(String, String)> {
     let response = ureq::get(url)
         .timeout(std::time::Duration::from_secs(5))
         .call()
-        .ok()?;
+        .context("HTTP request failed")?;
 
-    let body = response.into_string().ok()?;
-    let quotes: Vec<ZenQuote> = serde_json::from_str(&body).ok()?;
-    let quote = quotes.first()?;
+    let body = response
+        .into_string()
+        .context("Failed to read response body")?;
 
-    Some((quote.q.clone(), quote.a.clone()))
+    let quotes: Vec<ZenQuote> =
+        serde_json::from_str(&body).context("Failed to parse quote JSON")?;
+
+    let quote = quotes.first().context("API returned an empty quote list")?;
+
+    Ok((quote.q.clone(), quote.a.clone()))
+}
+
+pub fn fetch_today_quote() -> Result<(String, String)> {
+    fetch_quote("https://zenquotes.io/api/today")
+}
+
+pub fn fetch_random_quote() -> Result<(String, String)> {
+    fetch_quote("https://zenquotes.io/api/random")
 }
 
 pub fn display_quote(quote: &str, author: &str) {
     let max_width = 78;
-
     println!();
-
     let words: Vec<&str> = quote.split_whitespace().collect();
     let mut lines = Vec::new();
     let mut current_line = String::new();
@@ -63,12 +68,12 @@ pub fn display_quote(quote: &str, author: &str) {
     println!();
 }
 
-pub fn display_history() {
+pub fn display_history() -> Result<()> {
     let history = load_history();
 
     if history.is_empty() {
         println!("{}", "No quote history found.".yellow());
-        return;
+        return Ok(());
     }
 
     println!();
@@ -79,4 +84,5 @@ pub fn display_history() {
         println!("{} {}", "│".cyan(), entry.date.bright_black());
         display_quote(&entry.quote, &entry.author);
     }
+    Ok(())
 }

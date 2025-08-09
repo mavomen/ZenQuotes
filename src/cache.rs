@@ -1,3 +1,4 @@
+use anyhow::{Context, Result};
 use chrono::Local;
 use serde::{Deserialize, Serialize};
 use std::fs;
@@ -33,30 +34,37 @@ pub fn get_today_string() -> String {
     Local::now().date_naive().to_string()
 }
 
-pub fn load_cached_quote() -> Option<CachedQuote> {
+pub fn load_cached_quote() -> Result<Option<CachedQuote>> {
     let path = get_cache_path();
-    let content = fs::read_to_string(path).ok()?;
-    serde_json::from_str(&content).ok()
+    if !path.exists() {
+        return Ok(None);
+    }
+    let content = fs::read_to_string(&path)
+        .with_context(|| format!("Failed to read cache file {}", path.display()))?;
+    let cached: CachedQuote = serde_json::from_str(&content)
+        .with_context(|| format!("Failed to parse cache file {}", path.display()))?;
+    Ok(Some(cached))
 }
 
-pub fn save_quote(quote: &str, author: &str) {
+pub fn save_quote(quote: &str, author: &str) -> Result<()> {
     let cached = CachedQuote {
         quote: quote.to_string(),
         author: author.to_string(),
         date: get_today_string(),
     };
+    let json = serde_json::to_string(&cached)?;
+    let path = get_cache_path();
+    fs::write(&path, json)
+        .with_context(|| format!("Failed to write cache to {}", path.display()))?;
 
-    if let Ok(json) = serde_json::to_string(&cached) {
-        let path = get_cache_path();
-        fs::write(path, json).ok();
-    }
-
-    add_to_history(&cached);
+    add_to_history(&cached)?;
+    Ok(())
 }
 
-fn add_to_history(quote: &CachedQuote) {
+fn add_to_history(quote: &CachedQuote) -> Result<()> {
     let path = get_history_path();
-    let mut history: Vec<CachedQuote> = if let Ok(content) = fs::read_to_string(&path) {
+    let mut history: Vec<CachedQuote> = if path.exists() {
+        let content = fs::read_to_string(&path)?;
         serde_json::from_str(&content).unwrap_or_default()
     } else {
         Vec::new()
@@ -67,10 +75,11 @@ fn add_to_history(quote: &CachedQuote) {
         .any(|q| q.quote == quote.quote && q.date == quote.date)
     {
         history.push(quote.clone());
-        if let Ok(json) = serde_json::to_string(&history) {
-            fs::write(path, json).ok();
-        }
+        let json = serde_json::to_string(&history)?;
+        fs::write(&path, json)
+            .with_context(|| format!("Failed to write history to {}", path.display()))?;
     }
+    Ok(())
 }
 
 pub fn load_history() -> Vec<CachedQuote> {

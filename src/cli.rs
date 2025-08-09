@@ -1,76 +1,68 @@
+use anyhow::{Context, Result};
+
 use crate::cache;
 use crate::config;
 use crate::quote;
 use crate::system;
-use std::env;
 
-pub fn run() {
-    let args: Vec<String> = env::args().collect();
+pub fn run() -> Result<()> {
+    let args: Vec<String> = std::env::args().collect();
     let config = config::load_config();
 
     if args.len() > 1 {
         match args[1].as_str() {
             "--help" | "-h" => {
                 print_usage();
-                return;
+                return Ok(());
             }
             "--random" | "-r" => {
-                match quote::fetch_random_quote() {
-                    Some((quote, author)) => {
-                        quote::display_quote(&quote, &author);
-                        system::display_system_info(&config);
-                        cache::save_quote(&quote, &author);
-                    }
-                    None => {
-                        eprintln!("{}", "✗ Unable to fetch random quote".red());
-                    }
-                }
-                return;
+                let (quote, author) =
+                    quote::fetch_random_quote().context("Unable to fetch random quote")?;
+                quote::display_quote(&quote, &author);
+                system::display_system_info(&config);
+                cache::save_quote(&quote, &author)?;
+                return Ok(());
             }
             "--history" => {
-                quote::display_history();
-                return;
+                quote::display_history()?;
+                return Ok(());
             }
             _ => {
-                eprintln!("{}", format!("Unknown option: {}", args[1]).red());
-                eprintln!("Use --help for usage information");
-                return;
+                anyhow::bail!("Unknown option: {}", args[1]);
             }
         }
     }
 
     let today = cache::get_today_string();
 
-    if let Some(cached) = cache::load_cached_quote() {
+    if let Some(cached) = cache::load_cached_quote()? {
         if cached.date == today {
             quote::display_quote(&cached.quote, &cached.author);
             system::display_system_info(&config);
-            return;
+            return Ok(());
         }
     }
 
     match quote::fetch_today_quote() {
-        Some((quote, author)) => {
-            cache::save_quote(&quote, &author);
+        Ok((quote, author)) => {
+            cache::save_quote(&quote, &author)?;
             quote::display_quote(&quote, &author);
             system::display_system_info(&config);
         }
-        None => {
-            if let Some(cached) = cache::load_cached_quote() {
-                eprintln!(
-                    "{}",
-                    "⚠ Unable to fetch today's quote, showing previous quote".yellow()
-                );
-                quote::display_quote(&cached.quote, &cached.author);
+        Err(e) => {
+            // Try to fallback to a previous cached quote
+            if let Some(prev) = cache::load_cached_quote()? {
+                eprintln!("⚠ Unable to fetch today's quote: {}", e);
+                quote::display_quote(&prev.quote, &prev.author);
                 system::display_system_info(&config);
             } else {
-                eprintln!(
-                    "{}",
-                    "✗ Unable to fetch quote and no cached quote available".red()
-                );
+                // No cache at all – propagate the original error
+                return Err(e).context("Unable to fetch quote and no cached quote available");
             }
         }
     }
+
+    Ok(())
 }
 
 fn print_usage() {
