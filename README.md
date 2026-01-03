@@ -13,5 +13,7 @@ cargo install --path .
 Add to `~/.bashrc` or `~/.zshrc`:
 
 ```bash
-zenquote
+zenquote                    # Today's quote (default)
+zenquote --random           # Random quote
+zenquote --history          # Show your quote history
 ```
