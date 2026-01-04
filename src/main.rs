@@ -1,5 +1,3 @@
-// src/main.rs
-// o
 use chrono::Local;
 use colored::Colorize;
 use serde::{Deserialize, Serialize};
@@ -18,6 +16,79 @@ struct CachedQuote {
     quote: String,
     author: String,
     date: String,
+}
+
+#[derive(Debug, Serialize, Deserialize)]
+struct Config {
+    #[serde(default = "default_true")]
+    kernel_version: bool,
+    #[serde(default = "default_true")]
+    uptime: bool,
+    #[serde(default = "default_true")]
+    cpu_model: bool,
+    #[serde(default = "default_true")]
+    cpu_cores: bool,
+    #[serde(default = "default_true")]
+    cpu_usage: bool,
+    #[serde(default = "default_true")]
+    ram_total: bool,
+    #[serde(default = "default_true")]
+    ram_used: bool,
+    #[serde(default = "default_true")]
+    disk_usage: bool,
+    #[serde(default = "default_true")]
+    gpu_model: bool,
+    #[serde(default = "default_true")]
+    package_count: bool,
+    #[serde(default = "default_true")]
+    process_count: bool,
+    #[serde(default = "default_true")]
+    load_average: bool,
+}
+
+fn default_true() -> bool {
+    true
+}
+
+impl Default for Config {
+    fn default() -> Self {
+        Self {
+            kernel_version: true,
+            uptime: true,
+            cpu_model: true,
+            cpu_cores: true,
+            cpu_usage: true,
+            ram_total: true,
+            ram_used: true,
+            disk_usage: true,
+            gpu_model: true,
+            package_count: true,
+            process_count: true,
+            load_average: true,
+        }
+    }
+}
+
+fn get_config_dir() -> PathBuf {
+    let mut path = dirs::config_dir().unwrap_or_else(|| PathBuf::from("."));
+    path.push("zenquote");
+    fs::create_dir_all(&path).ok();
+    path
+}
+
+fn get_config_path() -> PathBuf {
+    let mut path = get_config_dir();
+    path.push("config.toml");
+    path
+}
+
+fn load_config() -> Config {
+    let path = get_config_path();
+    if let Ok(content) = fs::read_to_string(&path) {
+        toml::from_str(&content).unwrap_or_default()
+    } else {
+        Config::default()
+    }
 }
 
 fn get_cache_dir() -> PathBuf {
@@ -56,7 +127,6 @@ fn save_quote(quote: &str, author: &str) {
         date: get_today_string(),
     };
 
-    // Save as today's quote
     if let Ok(json) = serde_json::to_string(&cached) {
         let path = get_cache_path();
         fs::write(path, json).ok();
@@ -124,7 +194,6 @@ fn display_quote(quote: &str, author: &str) {
 
     println!();
 
-    // Word wrap the quote
     let words: Vec<&str> = quote.split_whitespace().collect();
     let mut lines = Vec::new();
     let mut current_line = String::new();
@@ -373,7 +442,6 @@ fn main() {
 
     let today = get_today_string();
 
-    // Check if we have a cached quote for today
     if let Some(cached) = load_cached_quote() {
         if cached.date == today {
             display_quote(&cached.quote, &cached.author);
@@ -389,7 +457,6 @@ fn main() {
             display_system_info(&config);
         }
         None => {
-            // Fall back to yesterday's quote if available
             if let Some(cached) = load_cached_quote() {
                 eprintln!(
                     "{}",
