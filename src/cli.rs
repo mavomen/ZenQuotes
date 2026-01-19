@@ -1,36 +1,40 @@
 use anyhow::{Context, Result};
+use clap::Parser;
 
 use crate::cache;
 use crate::config;
 use crate::quote;
 use crate::system;
 
+/// ZenQuote – daily terminal quotes with system info
+#[derive(Parser)]
+#[command(version, about)]
+struct Cli {
+    /// Show a random quote instead of today's quote
+    #[arg(short, long)]
+    random: bool,
+
+    /// Show quote history
+    #[arg(short = 'H', long)]
+    history: bool,
+}
+
 pub fn run() -> Result<()> {
-    let args: Vec<String> = std::env::args().collect();
+    let cli = Cli::parse();
     let config = config::load_config();
 
-    if args.len() > 1 {
-        match args[1].as_str() {
-            "--help" | "-h" => {
-                print_usage();
-                return Ok(());
-            }
-            "--random" | "-r" => {
-                let (quote, author) =
-                    quote::fetch_random_quote().context("Unable to fetch random quote")?;
-                quote::display_quote(&quote, &author);
-                system::display_system_info(&config);
-                cache::save_quote(&quote, &author)?;
-                return Ok(());
-            }
-            "--history" => {
-                quote::display_history()?;
-                return Ok(());
-            }
-            _ => {
-                anyhow::bail!("Unknown option: {}", args[1]);
-            }
-        }
+    if cli.history {
+        quote::display_history()?;
+        return Ok(());
+    }
+
+    if cli.random {
+        let (quote, author) =
+            quote::fetch_random_quote().context("Unable to fetch random quote")?;
+        quote::display_quote(&quote, &author);
+        system::display_system_info(&config);
+        cache::save_quote(&quote, &author)?;
+        return Ok(());
     }
 
     let today = cache::get_today_string();
@@ -50,29 +54,15 @@ pub fn run() -> Result<()> {
             system::display_system_info(&config);
         }
         Err(e) => {
-            // Try to fallback to a previous cached quote
             if let Some(prev) = cache::load_cached_quote()? {
                 eprintln!("⚠ Unable to fetch today's quote: {}", e);
                 quote::display_quote(&prev.quote, &prev.author);
                 system::display_system_info(&config);
             } else {
-                // No cache at all – propagate the original error
                 return Err(e).context("Unable to fetch quote and no cached quote available");
             }
         }
     }
 
     Ok(())
-}
-
-fn print_usage() {
-    println!("zenquote - daily terminal quotes");
-    println!();
-    println!("Usage:");
-    println!("  zenquote              Show today's quote");
-    println!("  zenquote --random     Show a random quote");
-    println!("  zenquote --history    Show quote history");
-    println!("  zenquote --help       Show this help message");
-    println!();
-    println!("Config file: {}", config::get_config_path().display());
 }
