@@ -37,8 +37,14 @@ pub fn fetch_random_quote() -> Result<(String, String)> {
 }
 
 pub fn display_quote(quote: &str, author: &str) {
-    let max_width = 78;
+    let term_width = terminal_size::terminal_size()
+        .map(|(w, _)| w.0 as usize)
+        .unwrap_or(78);
+
+    let max_width = (term_width.saturating_sub(3)).min(100); // never exceed 100 chars
+
     println!();
+
     let words: Vec<&str> = quote.split_whitespace().collect();
     let mut lines = Vec::new();
     let mut current_line = String::new();
@@ -64,7 +70,6 @@ pub fn display_quote(quote: &str, author: &str) {
 
     println!("{}", "│".cyan());
     println!("{} {}", "│".cyan(), format!("— {}", author).yellow().bold());
-
     println!();
 }
 
