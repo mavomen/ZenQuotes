@@ -1,3 +1,4 @@
+use anyhow::{bail, Context, Result};
 use serde::{Deserialize, Serialize};
 use std::fs;
 use std::path::PathBuf;
@@ -73,4 +74,45 @@ pub fn load_config() -> Config {
     } else {
         Config::default()
     }
+}
+
+pub fn generate() -> Result<()> {
+    let path = get_config_path();
+
+    if path.exists() {
+        bail!(
+            "Config file already exists at {}\nUse --help to see configuration options.",
+            path.display()
+        );
+    }
+
+    // Ensure the directory exists
+    if let Some(parent) = path.parent() {
+        fs::create_dir_all(parent)
+            .with_context(|| format!("Failed to create config directory {}", parent.display()))?;
+    }
+
+    let content = r#"# ZenQuote configuration file
+# All fields are optional. Comment out (or remove) any line to use the default value (true).
+# Set to false to hide that line from the system info section.
+
+kernel_version = true
+uptime = true
+cpu_model = true
+cpu_cores = true
+cpu_usage = true
+ram_total = true
+ram_used = true
+disk_usage = true
+gpu_model = true
+package_count = true
+process_count = true
+load_average = true
+"#;
+
+    fs::write(&path, content)
+        .with_context(|| format!("Failed to write config to {}", path.display()))?;
+
+    println!("Config file generated at {}", path.display());
+    Ok(())
 }

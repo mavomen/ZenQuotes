@@ -17,10 +17,20 @@ struct Cli {
     /// Show quote history
     #[arg(short = 'H', long)]
     history: bool,
+
+    /// Generate a default config file
+    #[arg(long)]
+    generate_config: bool,
 }
 
 pub fn run() -> Result<()> {
     let cli = Cli::parse();
+
+    if cli.generate_config {
+        config::generate()?;
+        return Ok(());
+    }
+
     let config = config::load_config();
 
     if cli.history {
@@ -37,6 +47,7 @@ pub fn run() -> Result<()> {
         return Ok(());
     }
 
+    // Default: today’s quote
     let today = cache::get_today_string();
 
     if let Some(cached) = cache::load_cached_quote()? {
