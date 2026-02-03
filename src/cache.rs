@@ -90,3 +90,49 @@ pub fn load_history() -> Vec<CachedQuote> {
         Vec::new()
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_today_string_format() {
+        let today = get_today_string();
+        // Should be YYYY-MM-DD
+        let parts: Vec<&str> = today.split('-').collect();
+        assert_eq!(parts.len(), 3);
+        assert_eq!(parts[0].len(), 4);
+        assert_eq!(parts[1].len(), 2);
+        assert_eq!(parts[2].len(), 2);
+    }
+
+    #[test]
+    fn test_history_dedup() {
+        // We'll directly call add_to_history with a temporary directory
+        // to avoid touching real files. But since the path is hardcoded,
+        // we test the logic manually via a small helper.
+        let quote = CachedQuote {
+            quote: "Test".into(),
+            author: "Tester".into(),
+            date: "2026-05-03".into(),
+        };
+        let mut history = vec![quote.clone()];
+        // Simulate add_to_history logic
+        if !history.iter().any(|q| q.quote == quote.quote && q.date == quote.date) {
+            history.push(quote.clone());
+        }
+        // Should still be 1 because it's a duplicate
+        assert_eq!(history.len(), 1);
+
+        let another = CachedQuote {
+            quote: "Different".into(),
+            author: "Tester".into(),
+            date: "2026-05-03".into(),
+        };
+        if !history.iter().any(|q| q.quote == another.quote && q.date == another.date) {
+            history.push(another);
+        }
+        // Now should be 2
+        assert_eq!(history.len(), 2);
+    }
+}

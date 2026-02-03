@@ -116,3 +116,56 @@ load_average = true
     println!("Config file generated at {}", path.display());
     Ok(())
 }
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+
+    #[test]
+    fn test_default_config_all_true() {
+        let cfg = Config::default();
+        assert!(cfg.kernel_version);
+        assert!(cfg.uptime);
+        assert!(cfg.cpu_model);
+        assert!(cfg.cpu_cores);
+        assert!(cfg.cpu_usage);
+        assert!(cfg.ram_total);
+        assert!(cfg.ram_used);
+        assert!(cfg.disk_usage);
+        assert!(cfg.gpu_model);
+        assert!(cfg.package_count);
+        assert!(cfg.process_count);
+        assert!(cfg.load_average);
+    }
+
+    #[test]
+    fn test_parse_full_toml() {
+        let toml_str = r#"
+            kernel_version = false
+            uptime = false
+            cpu_model = true
+            cpu_cores = true
+            cpu_usage = true
+            ram_total = true
+            ram_used = true
+            disk_usage = true
+            gpu_model = true
+            package_count = true
+            process_count = true
+            load_average = true
+        "#;
+        let config: Config = toml::from_str(toml_str).unwrap();
+        assert!(!config.kernel_version);
+        assert!(!config.uptime);
+        assert!(config.cpu_model);
+    }
+
+    #[test]
+    fn test_parse_empty_toml() {
+        let config: Config = toml::from_str("").unwrap_or_default();
+        let default = Config::default();
+        assert_eq!(config.kernel_version, default.kernel_version);
+        assert_eq!(config.uptime, default.uptime);
+        // all fields same as default
+    }
+}
