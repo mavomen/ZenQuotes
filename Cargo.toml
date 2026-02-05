@@ -11,3 +11,7 @@ chrono = "0.4"
 colored = "2.1"
 dirs = "5.0"
 toml = "0.8"
+anyhow = "1.0.102"
+sysinfo = "0.38.4"
+terminal_size = "0.4.4"
+clap = { version = "4.6.1", features = ["derive"] }
